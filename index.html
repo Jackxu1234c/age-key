@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AgeKey Verify & Create</title>
+  <!-- Load Agemin SDK -->
+  <script src="https://unpkg.com"></script>
 </head>
 <body>
   <button id="verify-age-btn" style="padding: 12px 24px; font-size: 16px; cursor: pointer;">
@@ -14,10 +16,11 @@
   </button>
 
   <script>
-    const AGEKEY_CLIENT_ID = "YOUR_CLIENT_ID_HERE";
+    const AGEKEY_CLIENT_ID = "YOUR_AGEKEY_CLIENT_ID";
+    const AGEMIN_ASSET_ID = "ast_YOUR_AGEMIN_ASSET_ID";
     const REDIRECT_URI = `${window.location.origin}/callback`;
 
-    // 1. VERIFY EXISTING AGEKEY
+    // 1. VERIFY EXISTING AGEKEY (All methods allowed, any age threshold)
     document.getElementById("verify-age-btn").addEventListener("click", () => {
       const state = crypto.randomUUID();
       const nonce = crypto.randomUUID();
@@ -43,36 +46,56 @@
       window.location.href = `https://agekey.org{params.toString()}`;
     });
 
-    // 2. CREATE NEW AGEKEY
-    document.getElementById("create-agekey-btn").addEventListener("click", async () => {
-      const state = crypto.randomUUID();
-      sessionStorage.setItem("agekey_state", state);
-      sessionStorage.setItem("agekey_flow", "create");
+    // 2. CREATE NEW AGEKEY (Runs Agemin verification first, then mints AgeKey)
+    document.getElementById("create-agekey-btn").addEventListener("click", () => {
+      const referenceId = crypto.randomUUID();
 
-      const res = await fetch("/.netlify/functions/create-agekey-par", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          redirectUri: REDIRECT_URI,
-          state: state
-        })
+      const agemin = new window.Agemin({
+        assetId: AGEMIN_ASSET_ID,
+        referenceId: referenceId,
+        mode: "modal"
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.request_uri) {
-        alert("Failed to start AgeKey creation: " + JSON.stringify(data));
-        return;
-      }
+      agemin.verify({
+        onAgePass: async (result) => {
+          const state = crypto.randomUUID();
+          sessionStorage.setItem("agekey_state", state);
+          sessionStorage.setItem("agekey_flow", "create");
 
-      const params = new URLSearchParams({
-        scope: "openid",
-        response_type: "none",
-        client_id: AGEKEY_CLIENT_ID,
-        redirect_uri: REDIRECT_URI,
-        request_uri: data.request_uri
+          const res = await fetch("/.netlify/functions/create-agekey-par", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              redirectUri: REDIRECT_URI,
+              state: state,
+              ageminSessionToken: result.sessionToken,
+              referenceId: referenceId
+            })
+          });
+
+          const data = await res.json();
+          if (!res.ok || !data.request_uri) {
+            alert("Failed to start AgeKey creation: " + JSON.stringify(data));
+            return;
+          }
+
+          const params = new URLSearchParams({
+            scope: "openid",
+            response_type: "none",
+            client_id: AGEKEY_CLIENT_ID,
+            redirect_uri: REDIRECT_URI,
+            request_uri: data.request_uri
+          });
+
+          window.location.href = `https://agekey.org{params.toString()}`;
+        },
+        onAgeFail: () => {
+          alert("Agemin age verification did not pass.");
+        },
+        onError: (err) => {
+          alert("Agemin error: " + JSON.stringify(err));
+        }
       });
-
-      window.location.href = `https://agekey.org{params.toString()}`;
     });
   </script>
 </body>
