@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AgeKey Verify & Create</title>
-  <!-- Load Agemin SDK -->
   <script src="https://unpkg.com"></script>
 </head>
 <body>
@@ -18,9 +17,9 @@
   <script>
     const AGEKEY_CLIENT_ID = "YOUR_AGEKEY_CLIENT_ID";
     const AGEMIN_ASSET_ID = "ast_jWuBy55XqcivHDviAg2tK2bA";
-    const REDIRECT_URI = `${window.location.origin}/callback`;
+    const REDIRECT_URI = window.location.origin + "/callback";
 
-    // 1. VERIFY EXISTING AGEKEY (All methods allowed, any age threshold)
+    // 1. VERIFY EXISTING AGEKEY
     document.getElementById("verify-age-btn").addEventListener("click", () => {
       const state = crypto.randomUUID();
       const nonce = crypto.randomUUID();
@@ -43,10 +42,10 @@
         claims: JSON.stringify(claims)
       });
 
-      window.location.href = `https://agekey.org{params.toString()}`;
+      window.location.href = "https://agekey.org" + "/v1/oidc/use?" + params.toString();
     });
 
-    // 2. CREATE NEW AGEKEY (Runs Agemin verification first, then mints AgeKey)
+    // 2. CREATE NEW AGEKEY
     document.getElementById("create-agekey-btn").addEventListener("click", () => {
       const referenceId = crypto.randomUUID();
 
@@ -87,7 +86,7 @@
             request_uri: data.request_uri
           });
 
-          window.location.href = `https://agekey.org{params.toString()}`;
+          window.location.href = "https://agekey.org" + "/v1/oidc/create?" + params.toString();
         },
         onAgeFail: () => {
           alert("Agemin age verification did not pass.");
